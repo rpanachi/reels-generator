@@ -48,7 +48,7 @@ async def generate(
         raise HTTPException(400, "Number of media files must match number of slides")
 
     task_id = str(uuid.uuid4())
-    temp_dir = tempfile.mkdtemp(prefix="reels_")
+    temp_dir = tempfile.mkdtemp(prefix="reels_", dir="/tmp")
 
     # Save uploaded files
     media_paths = []
