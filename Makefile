@@ -34,5 +34,13 @@ status: ## Show running server status
 	@ps aux | grep "[v]ite" | grep "node" | awk '{printf "  PID %-8s running\n", $$2}' || true
 	@if ! ps aux | grep "[v]ite" | grep -q "node"; then echo "  not running"; fi
 
+test: test-backend test-frontend ## Run all tests
+
+test-backend: ## Run backend tests
+	cd backend && source venv/bin/activate && pytest tests/ -v
+
+test-frontend: ## Run frontend tests
+	node frontend/tests/test_app.js
+
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-16s %s\n", $$1, $$2}'
