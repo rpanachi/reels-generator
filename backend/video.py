@@ -59,8 +59,9 @@ def compose_video(
         # Add subtitle overlay
         subtitle = slide.get("subtitle", "")
         if subtitle.strip():
+            subtitle_pos = slide.get("position", "bottom")
             subtitle_img = render_subtitle(
-                subtitle, target_w, target_h, font_size, font_color, stroke_enabled
+                subtitle, target_w, target_h, font_size, font_color, stroke_enabled, subtitle_pos
             )
             sub_path = os.path.join(temp_dir, f"subtitle_{i}.png")
             subtitle_img.save(sub_path)
@@ -176,8 +177,10 @@ def render_subtitle(
     font_size: int,
     font_color: str,
     stroke_enabled: bool,
+    position: str = "center",
 ) -> Image.Image:
-    """Render subtitle text as a transparent PNG overlay."""
+    """Render subtitle text as a transparent PNG overlay.
+    Position controls vertical placement: center, top, bottom."""
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
@@ -191,15 +194,22 @@ def render_subtitle(
     lines = _word_wrap(draw, text, font, max_text_width)
     wrapped_text = "\n".join(lines)
 
-    # Calculate text position — centered horizontally, bottom area within 4:5 safe zone
     bbox = draw.multiline_textbbox((0, 0), wrapped_text, font=font, spacing=8, align="center")
     text_w = bbox[2] - bbox[0]
     text_h = bbox[3] - bbox[1]
 
-    # 320px safe margin from bottom (Instagram controls area)
-    safe_bottom = height - 320
     x = (width - text_w) // 2
-    y = safe_bottom - text_h
+
+    # Vertical position based on position parameter
+    safe_top = 200
+    safe_bottom = height - 320
+
+    if position == "top":
+        y = safe_top + 20
+    elif position == "center":
+        y = safe_top + (safe_bottom - safe_top - text_h) // 2
+    else:  # bottom (default legacy behavior)
+        y = safe_bottom - text_h
 
     # Draw text with stroke for readability
     stroke_width = max(2, font_size // 14) if stroke_enabled else 0

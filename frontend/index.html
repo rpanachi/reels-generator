@@ -9,27 +9,39 @@
 <body>
   <header>
     <h1>Reels Generator</h1>
-    <p>Create slideshow reels with images, videos, subtitles, and narration</p>
+    <p>Describe your reel idea and let AI create it for you</p>
   </header>
 
   <main>
-    <!-- Upload Area -->
-    <section id="upload-section">
-      <div id="upload-area">
-        <div class="upload-icon">+</div>
-        <p>Drag & drop images or videos here</p>
-        <p class="upload-hint">or click to browse files</p>
-        <input type="file" id="file-input" multiple accept="image/*,video/*,.heic,.heif" hidden>
+    <!-- Import/Export -->
+    <section id="io-section">
+      <div class="io-row">
+        <button id="import-btn" class="btn btn-small">Import JSON</button>
+        <button id="export-btn" class="btn btn-small hidden">Export JSON</button>
+        <input type="file" id="import-input" accept=".json" hidden>
       </div>
     </section>
 
-    <!-- Slide List -->
-    <section id="slides-section" class="hidden">
-      <div class="section-header">
-        <h2>Slides</h2>
-        <button id="add-more-btn" class="btn btn-small">+ Add More</button>
+    <!-- Prompt Section -->
+    <section id="prompt-section">
+      <textarea id="prompt-input" rows="4" placeholder="Describe your reel idea... e.g. 'Chave de torneira 8 em 1, menos de 30 reais no AliExpress com frete grátis'"></textarea>
+      <button id="preview-btn" class="btn btn-primary">Preview Reel</button>
+      <div id="preview-loading" class="hidden">
+        <div class="spinner"></div>
+        <span>Generating script and searching images...</span>
       </div>
-      <div id="slide-list"></div>
+      <div id="preview-error" class="hidden">
+        <p class="error-text" id="preview-error-text"></p>
+      </div>
+    </section>
+
+    <!-- Preview Section -->
+    <section id="preview-section" class="hidden">
+      <div class="section-header">
+        <h2 id="preview-title">Preview</h2>
+        <button id="regenerate-btn" class="btn btn-small">Regenerate</button>
+      </div>
+      <div id="preview-list"></div>
     </section>
 
     <!-- Settings Panel -->

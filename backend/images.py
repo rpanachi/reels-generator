@@ -11,12 +11,12 @@ DIMENSIONS = {
 }
 
 
-def process_image(image_path: str, aspect_ratio: str, fit_mode: str, position: str, subtitle_reserve: int = 0) -> Image.Image:
+def process_image(image_path: str, aspect_ratio: str, fit_mode: str, position: str, subtitle_reserve: int = 0, crop_x: float = 0.5, crop_y: float = 0.5) -> Image.Image:
     target_w, target_h = DIMENSIONS[aspect_ratio]
     img = Image.open(image_path).convert("RGB")
 
     if fit_mode == "fill":
-        centering = _position_to_centering(position)
+        centering = (crop_x, crop_y)
         return ImageOps.fit(img, (target_w, target_h), method=Image.LANCZOS, centering=centering)
 
     if fit_mode == "stretch":

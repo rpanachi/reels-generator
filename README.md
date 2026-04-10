@@ -1,15 +1,15 @@
 # Reels Generator
 
-A full-stack web application to create Instagram Reels-style slideshow videos from images and short video clips, with subtitle overlays and text-to-speech narration — all synchronized automatically.
+An AI-powered web application to create Instagram Reels-style slideshow videos. Describe your reel idea (or paste a pre-written script), and the app generates the narration script, finds relevant images, and produces a ready-to-post MP4 with subtitles and TTS voiceover.
 
 ## How It Works
 
-1. **Upload** images (JPG, PNG, HEIC) or short video clips
-2. **Arrange** slides by dragging and dropping
-3. **Add subtitles** to each slide (supports multi-line with explicit line breaks)
-4. **Configure** aspect ratio, font size, color, TTS voice, and more
-5. **Generate** the final video — slide durations auto-adjust to match narration
-6. **Download** the ready-to-post MP4 file
+1. **Describe** your reel idea in the prompt textarea — or paste a numbered script with exact subtitles
+2. **Preview** — Claude AI generates the script and searches for relevant images automatically
+3. **Refine** — edit subtitles, swap images (browse 10 results with arrows or upload your own), adjust crop position by dragging, change fit mode per slide
+4. **Configure** — aspect ratio, font size/color, TTS voice, and more
+5. **Generate** — the backend produces the final video with synced narration
+6. **Download** — the ready-to-post MP4 file
 
 ---
 
@@ -20,53 +20,90 @@ A full-stack web application to create Instagram Reels-style slideshow videos fr
 - Python 3.10+
 - Node.js 18+
 - FFmpeg (required by MoviePy for video encoding)
+- Anthropic API key (for Claude AI script generation)
 
-### Backend
+### Environment
+
+Create a `.env` file at the project root:
+
+```
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+### Quick Start
 
 ```bash
+make install   # Install all dependencies
+make up        # Start both frontend and backend
+```
+
+Open **http://localhost:5173** in your browser.
+
+### Manual Start
+
+```bash
+# Backend
 cd backend
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
-```
 
-### Frontend
-
-```bash
+# Frontend (separate terminal)
 cd frontend
 npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser.
+### Makefile Commands
 
-The Vite dev server proxies all `/api` requests to the backend at `http://localhost:8000`.
+| Command | Description |
+|---------|-------------|
+| `make up` | Start both frontend and backend |
+| `make down` | Stop all servers |
+| `make status` | Show running server status |
+| `make install` | Install all dependencies |
+| `make help` | Show all commands |
 
 ---
 
 ## Features
 
+### AI-Powered Script Generation
+
+- **Prompt mode**: Describe your reel idea and Claude AI generates the full script with 3-6 slides
+- **Script mode**: Paste a numbered script (1. / 2. / etc.) and Claude preserves your exact text verbatim, only generating image search queries
+- **Image search**: DuckDuckGo image search fetches 10 relevant images per slide
+- **Regenerate**: Click "Regenerate" to get a fresh script from the same prompt
+
+### Preview & Editing
+
+- **Slide preview cards** with image thumbnails in the selected aspect ratio
+- **Edit subtitles** directly in the textarea
+- **Image search terms** field — edit the AI-generated search query and click "Search" for better results
+- **Image navigation** — browse through 10 found images using `<` `>` arrow buttons
+- **Upload your own image** — replace any AI-sourced image with a custom upload
+- **Draggable crop** — when fit mode is "Fill", drag the image inside the thumbnail to precisely choose the crop position
+- **Delete slides** — remove unwanted slides from the preview
+
+### Export / Import
+
+- **Export JSON** — download the current state (prompt, slides, images, settings) as a JSON file
+- **Import JSON** — load a previously exported JSON to restore a reel project
+- Import button is always visible; Export appears after a preview is generated
+
 ### Media Support
 
 - **Images**: JPG, PNG, WebP, and any format supported by Pillow
 - **HEIC/HEIF**: Full support for iPhone photos (via `pillow-heif`), with server-side thumbnail generation for browser preview
-- **Videos**: Short video clips can be mixed with images in the slideshow. Videos are resized to match the target aspect ratio, muted (narration replaces original audio), and trimmed or looped to match the calculated duration
-
-### Slide Management
-
-- Drag-and-drop reordering with visual drop indicators
-- Per-slide subtitle text input (supports explicit line breaks)
-- Per-slide duration override (or leave as "Auto" for TTS-based duration)
-- Per-slide image fit mode and position controls
-- Add more media at any time with the "+ Add More" button
+- **Videos**: Short video clips can be mixed with images. Videos are resized, muted (narration replaces audio), and trimmed or looped to match duration
 
 ### Image Fit Modes
 
 | Mode | Behavior |
 |------|----------|
-| **Fit** (default) | Contain the image within the frame. Empty space is filled with a blurred, darkened version of the same image — no black bars |
-| **Fill** | Crop the image to fill the frame. Choose crop anchor: Center, Top, or Bottom |
+| **Fit** (default) | Contain the image within the frame, centered. Empty space filled with a blurred, darkened version of the image |
+| **Fill** | Crop the image to fill the frame. Drag to reposition the crop area. Crop position (x,y) passed to backend as precise centering values |
 | **Stretch** | Scale to fill the frame exactly (may distort) |
 
 ### Aspect Ratios
@@ -78,27 +115,34 @@ The Vite dev server proxies all `/api` requests to the backend at `http://localh
 | **1:1** | 1080 x 1080 | Instagram feed (square) |
 | **4:5** | 1080 x 1350 | Instagram feed (portrait) |
 
+Preview thumbnails update dynamically when switching aspect ratios.
+
 ### Subtitle Rendering
 
-- **Centered** horizontally, positioned at the bottom within the 4:5 safe zone
+- **Centered** horizontally
+- **Vertical position** controlled by the Position dropdown: Top, Center, or Bottom (within Instagram safe zones)
 - **Bold Roboto font** (bundled) for consistent rendering across systems
 - **Font sizes**: Small (42px), Medium (56px), Large (72px) — default: Large
 - **Font colors**: White (`#FFFFFF`) or Gold (`#FFD700`) — default: Gold
 - **Dark stroke outline** for readability over any background (toggleable)
 - **Word wrapping** to 88% of frame width, respecting explicit `\n` line breaks
+- **Instagram safe zones**: 200px top margin, 320px bottom margin to avoid UI overlap
+
+When fit mode is "Fit" and subtitle is at "Bottom", the image automatically shifts up to avoid overlap with the subtitle.
 
 ### Text-to-Speech Narration
 
 - **Primary engine**: Microsoft Edge TTS (`edge-tts`) — high-quality neural voices
 - **Fallback engine**: Google Translate TTS (`gTTS`) — activates automatically if Edge TTS fails
 - **Default voice**: `pt-BR-FranciscaNeural` (Brazilian Portuguese, female)
-- **Voice selector**: Populated from available pt-BR voices
-- **Auto-duration**: When TTS is enabled, each slide's duration is automatically calculated from the narration audio length (+ 0.5s padding). Manual duration overrides are respected but will be extended if narration is longer
+- **Voice selector**: Filtered to pt-BR voices only
+- **Auto-duration**: Each slide's duration auto-adjusts to match narration length (+ 0.5s padding)
+- Enabled by default
 
 ### Transitions
 
 - Currently supports: **None** (hard cut)
-- Architecture is prepared for future transitions (fade, slide, zoom, etc.) via the `apply_transitions()` hook in `video.py`
+- Architecture prepared for future transitions (fade, slide, zoom, etc.) via `apply_transitions()` hook in `video.py`
 
 ### Video Output
 
@@ -119,13 +163,13 @@ reels-generator/
 │   ├── vite.config.js           # Dev server proxy config
 │   ├── package.json
 │   └── js/
-│       ├── app.js               # Global state, initialization
-│       ├── upload.js            # Drag-and-drop file upload, HEIC handling
-│       ├── slides.js            # Slide card rendering, drag reorder
+│       ├── app.js               # Global state, init, export/import
+│       ├── preview.js           # AI prompt, preview cards, image search, drag crop
 │       ├── settings.js          # Settings panel bindings, voice loading
-│       └── generate.js          # API calls, progress polling, download
+│       └── generate.js          # Video generation, progress polling, download
 ├── backend/                     # FastAPI + Python
-│   ├── main.py                  # API endpoints, background tasks, temp file management
+│   ├── main.py                  # API endpoints, background tasks, image proxy
+│   ├── ai.py                    # Claude API integration, DuckDuckGo image search
 │   ├── models.py                # Pydantic request/response schemas
 │   ├── images.py                # Image processing (Pillow): fit, fill, stretch modes
 │   ├── video.py                 # Video composition (MoviePy): subtitle rendering, clip assembly
@@ -133,8 +177,10 @@ reels-generator/
 │   ├── requirements.txt
 │   └── fonts/
 │       └── Roboto-Bold.ttf      # Bundled font for subtitle rendering
+├── .env                         # ANTHROPIC_API_KEY (gitignored)
 ├── .claude/
 │   └── launch.json              # Dev server configurations
+├── Makefile                     # Dev workflow commands
 └── README.md
 ```
 
@@ -144,7 +190,10 @@ reels-generator/
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/generate` | Upload media files + metadata JSON, starts video generation. Returns `{ task_id }` |
+| `POST` | `/api/preview` | Generate reel script from prompt using Claude AI + search images. Returns `{ title, slides }` |
+| `POST` | `/api/search-images` | Search for images by query. Returns `{ image_urls: [...] }` (up to 10) |
+| `GET` | `/api/proxy-image?url=` | Proxy an external image URL to avoid CORS/hotlink blocking |
+| `POST` | `/api/generate` | Start video generation from slides + settings. Supports both URL-based and uploaded images. Returns `{ task_id }` |
 | `GET` | `/api/status/{task_id}` | Poll generation progress. Returns `{ status, progress, error }` |
 | `GET` | `/api/download/{task_id}` | Download the generated MP4 file. Cleans up temp files after download |
 | `POST` | `/api/thumbnail` | Convert an uploaded image (e.g. HEIC) to a JPEG thumbnail for preview |
@@ -152,10 +201,10 @@ reels-generator/
 
 ### Generate Request Format
 
-The `/api/generate` endpoint expects a `multipart/form-data` request with:
+The `/api/generate` endpoint accepts `multipart/form-data` with:
 
-- `media` — one file per slide (images or videos, in order)
-- `metadata` — JSON string with the following structure:
+- `media` — uploaded image files (only for slides where the user uploaded a custom image)
+- `metadata` — JSON string:
 
 ```json
 {
@@ -163,9 +212,13 @@ The `/api/generate` endpoint expects a `multipart/form-data` request with:
     {
       "subtitle": "Text for this slide",
       "duration": null,
-      "fit_mode": "fit",
-      "position": "center",
-      "media_type": "image"
+      "fit_mode": "fill",
+      "position": "bottom",
+      "crop_x": 0.5,
+      "crop_y": 0.3,
+      "media_type": "image",
+      "image_url": "https://example.com/image.jpg",
+      "image_query": "search terms used"
     }
   ],
   "settings": {
@@ -181,19 +234,19 @@ The `/api/generate` endpoint expects a `multipart/form-data` request with:
 }
 ```
 
+Slides with `image_url` are downloaded by the backend. Slides without it use the uploaded file from `media`.
+
 ---
 
 ## Processing Pipeline
 
-When a video is generated, the backend executes these steps as a background task:
+1. **TTS Generation** — Generate narration audio per slide using edge-tts (gTTS fallback). Measure each audio duration
+2. **Duration Calculation** — `max(manual_override, tts_duration + 0.5s)`. Falls back to default (5s) when no TTS and no override
+3. **Image Processing** — Resize/crop each image using the selected fit mode. Fill mode uses `(crop_x, crop_y)` as the precise crop anchor. Fit mode centers the image within safe zones and shifts up if subtitle would overlap
+4. **Subtitle Rendering** — Pre-render each subtitle as a transparent PNG overlay using Pillow. Position (top/center/bottom) controls vertical placement within safe zones
+5. **Video Composition** — Assemble all clips with subtitles and audio using MoviePy, concatenate, write final MP4
 
-1. **TTS Generation** — For each slide with a subtitle, generate narration audio using edge-tts (falling back to gTTS). Measure each audio file's duration
-2. **Duration Calculation** — Each slide duration = `max(manual_override, tts_duration + 0.5s)`. Falls back to the default duration (5s) when no TTS and no manual override
-3. **Image Processing** — Resize/crop each image to the target dimensions using the selected fit mode. For videos: resize, mute, and trim/loop to match duration
-4. **Subtitle Rendering** — Pre-render each subtitle as a transparent PNG overlay using Pillow (centered, bottom-positioned, with stroke)
-5. **Video Composition** — Assemble all clips with subtitles and audio using MoviePy, concatenate, and write the final MP4
-
-Progress is reported at each step and can be polled via the status endpoint.
+Progress is reported at each step and polled by the frontend every 2 seconds.
 
 ---
 
@@ -212,6 +265,9 @@ Progress is reported at each step and can be polled via the status endpoint.
 | `edge-tts` | Microsoft Edge neural TTS engine |
 | `gTTS` | Google Translate TTS (fallback) |
 | `pydantic` | Data validation and serialization |
+| `anthropic` | Claude AI API client |
+| `httpx` | HTTP client for image search and download |
+| `python-dotenv` | Environment variable loading |
 
 ### Frontend
 

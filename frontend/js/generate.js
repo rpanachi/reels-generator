@@ -14,7 +14,6 @@ async function handleGenerate() {
   const downloadContainer = document.getElementById('download-container')
   const errorContainer = document.getElementById('error-container')
 
-  // Reset UI
   btn.disabled = true
   btn.textContent = 'Generating...'
   progressContainer.classList.remove('hidden')
@@ -24,15 +23,18 @@ async function handleGenerate() {
   progressText.textContent = '0%'
 
   try {
-    // Build FormData
     const formData = new FormData()
 
     const slidesMetadata = state.slides.map((slide) => ({
       subtitle: slide.subtitle,
-      duration: slide.duration,
-      fit_mode: slide.fitMode,
-      position: slide.position,
-      media_type: slide.type,
+      duration: null,
+      fit_mode: slide.fitMode || 'fit',
+      position: slide.position || 'center',
+      crop_x: slide.cropX ?? 0.5,
+      crop_y: slide.cropY ?? 0.5,
+      media_type: 'image',
+      image_url: slide.uploadedFile ? null : slide.imageUrl,
+      image_query: slide.imageQuery || '',
     }))
 
     const metadata = {
@@ -49,12 +51,15 @@ async function handleGenerate() {
       },
     }
 
+    // Add uploaded files (only for slides with uploadedFile)
     for (const slide of state.slides) {
-      formData.append('media', slide.file)
+      if (slide.uploadedFile) {
+        formData.append('media', slide.uploadedFile)
+      }
     }
+
     formData.append('metadata', JSON.stringify(metadata))
 
-    // POST to generate
     const res = await fetch('/api/generate', { method: 'POST', body: formData })
     if (!res.ok) {
       const err = await res.json()
@@ -63,7 +68,6 @@ async function handleGenerate() {
 
     const { task_id } = await res.json()
 
-    // Poll for status
     pollingInterval = setInterval(async () => {
       try {
         const statusRes = await fetch(`/api/status/${task_id}`)
@@ -98,7 +102,7 @@ async function handleGenerate() {
           btn.textContent = 'Generate Video'
         }
       } catch {
-        // Ignore polling errors, retry on next interval
+        // Ignore polling errors
       }
     }, 2000)
   } catch (err) {

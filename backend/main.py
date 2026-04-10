@@ -13,10 +13,11 @@ import pillow_heif
 
 pillow_heif.register_heif_opener()
 
-from models import GenerateRequest, TaskStatus
+from models import GenerateRequest, TaskStatus, PreviewRequest, PreviewResponse, PreviewSlide
 from images import process_image, DIMENSIONS
 from tts import generate_all_tts, list_voices
 from video import compose_video, calc_subtitle_height, FONT_SIZE_PRESETS
+from ai import generate_script, search_image, search_images_batch, download_image
 
 app = FastAPI(title="Reels Generator API")
 
@@ -36,29 +37,96 @@ task_dirs: dict[str, str] = {}
 _voices_cache: list[dict] | None = None
 
 
+# --- AI Preview endpoints ---
+
+@app.post("/api/preview")
+async def preview(req: PreviewRequest):
+    """Generate a reel script + images from a prompt using Claude AI."""
+    try:
+        script = await generate_script(req.prompt)
+    except Exception as e:
+        raise HTTPException(500, f"AI generation failed: {e}")
+
+    slides = []
+    for s in script.get("slides", []):
+        image_query = s.get("image_query", "")
+        image_urls = await search_images_batch(image_query, max_results=10) if image_query else []
+        slides.append(PreviewSlide(
+            subtitle=s.get("subtitle", ""),
+            image_url=image_urls[0] if image_urls else None,
+            image_urls=image_urls,
+            image_query=image_query,
+        ))
+
+    return PreviewResponse(
+        title=script.get("title", ""),
+        slides=slides,
+    )
+
+
+@app.post("/api/search-images")
+async def search_images_endpoint(query: str = Form(...)):
+    """Search for images given a query. Returns up to 10 URLs."""
+    urls = await search_images_batch(query, max_results=10)
+    return {"image_urls": urls}
+
+
+@app.get("/api/proxy-image")
+async def proxy_image(url: str):
+    """Proxy an external image to avoid CORS/hotlink blocking."""
+    import httpx as hx
+    try:
+        async with hx.AsyncClient(timeout=15, follow_redirects=True) as http:
+            resp = await http.get(url, headers={"User-Agent": "Mozilla/5.0"})
+            if resp.status_code == 200:
+                ct = resp.headers.get("content-type", "image/jpeg")
+                return Response(content=resp.content, media_type=ct)
+    except Exception:
+        pass
+    raise HTTPException(404, "Image not available")
+
+
+# --- Generate endpoint (updated to support URL-based images) ---
+
 @app.post("/api/generate")
 async def generate(
     background_tasks: BackgroundTasks,
-    media: list[UploadFile] = File(...),
+    media: list[UploadFile] = File(None),
     metadata: str = Form(...),
 ):
-    request = GenerateRequest(**json.loads(metadata))
-
-    if len(media) != len(request.slides):
-        raise HTTPException(400, "Number of media files must match number of slides")
+    parsed = json.loads(metadata)
+    print(f"\n{'='*60}\n[GENERATE] Request metadata:\n{json.dumps(parsed, indent=2, ensure_ascii=False)}\n{'='*60}\n")
+    request = GenerateRequest(**parsed)
 
     task_id = str(uuid.uuid4())
     temp_dir = tempfile.mkdtemp(prefix="reels_", dir="/tmp")
 
-    # Save uploaded files
+    # Build media_paths: mix of uploaded files and URL downloads
     media_paths = []
-    for i, file in enumerate(media):
-        ext = os.path.splitext(file.filename or "")[1] or ".jpg"
-        path = os.path.join(temp_dir, f"slide_{i}{ext}")
-        with open(path, "wb") as f:
-            content = await file.read()
-            f.write(content)
-        media_paths.append(path)
+    upload_idx = 0
+    uploaded_files = media or []
+
+    for i, slide in enumerate(request.slides):
+        if slide.image_url:
+            # Download image from URL
+            ext = ".jpg"
+            path = os.path.join(temp_dir, f"slide_{i}{ext}")
+            ok = await download_image(slide.image_url, path)
+            if not ok:
+                raise HTTPException(400, f"Failed to download image for slide {i + 1}")
+            media_paths.append(path)
+        elif upload_idx < len(uploaded_files):
+            # Use uploaded file
+            file = uploaded_files[upload_idx]
+            upload_idx += 1
+            ext = os.path.splitext(file.filename or "")[1] or ".jpg"
+            path = os.path.join(temp_dir, f"slide_{i}{ext}")
+            with open(path, "wb") as f:
+                content = await file.read()
+                f.write(content)
+            media_paths.append(path)
+        else:
+            raise HTTPException(400, f"No image provided for slide {i + 1}")
 
     tasks[task_id] = TaskStatus(task_id=task_id, status="queued")
     task_dirs[task_id] = temp_dir
@@ -86,7 +154,6 @@ async def download(task_id: str, background_tasks: BackgroundTasks):
 
     output_path = task_outputs[task_id]
 
-    # Schedule cleanup after response
     background_tasks.add_task(_cleanup_task, task_id)
 
     return FileResponse(
@@ -154,10 +221,15 @@ async def _process_video(
         processed_paths = []
         for i, (media_path, slide) in enumerate(zip(media_paths, slides)):
             if slide["media_type"] == "image":
-                # Calculate subtitle height so fit mode can avoid overlap
+                # Only reserve space for subtitle when fit mode + subtitle at bottom
+                needs_reserve = (
+                    slide.get("subtitle", "").strip()
+                    and slide["fit_mode"] == "fit"
+                    and slide.get("position", "bottom") == "bottom"
+                )
                 subtitle_reserve = calc_subtitle_height(
                     slide.get("subtitle", ""), target_w, font_size
-                ) if slide.get("subtitle", "").strip() and slide["fit_mode"] == "fit" else 0
+                ) if needs_reserve else 0
 
                 processed = process_image(
                     media_path,
@@ -165,17 +237,18 @@ async def _process_video(
                     slide["fit_mode"],
                     slide["position"],
                     subtitle_reserve,
+                    slide.get("crop_x", 0.5),
+                    slide.get("crop_y", 0.5),
                 )
                 processed_path = os.path.join(temp_dir, f"processed_{i}.png")
                 processed.save(processed_path, "PNG")
                 processed_paths.append(processed_path)
             else:
-                # Video files are passed through to video.py for processing
                 processed_paths.append(media_path)
 
             tasks[task_id].progress = 30 + int((i + 1) / len(slides) * 20)
 
-        # Step 3: Compose video (runs in thread to avoid blocking)
+        # Step 3: Compose video
         output_path = await asyncio.to_thread(
             compose_video,
             processed_paths,

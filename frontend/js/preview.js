@@ -1,0 +1,281 @@
+import { state, showPreview } from './app.js'
+
+export function initPreview() {
+  document.getElementById('preview-btn').addEventListener('click', handlePreview)
+  document.getElementById('regenerate-btn').addEventListener('click', handlePreview)
+}
+
+async function handlePreview() {
+  const prompt = document.getElementById('prompt-input').value.trim()
+  if (!prompt) return
+
+  const btn = document.getElementById('preview-btn')
+  const loading = document.getElementById('preview-loading')
+  const errorEl = document.getElementById('preview-error')
+
+  btn.disabled = true
+  loading.classList.remove('hidden')
+  errorEl.classList.add('hidden')
+
+  try {
+    const res = await fetch('/api/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt }),
+    })
+
+    if (!res.ok) {
+      const err = await res.json()
+      throw new Error(err.detail || 'Preview failed')
+    }
+
+    const data = await res.json()
+
+    document.getElementById('preview-title').textContent = data.title || 'Preview'
+
+    state.slides = data.slides.map((s) => ({
+      subtitle: s.subtitle,
+      imageUrl: s.image_url,
+      imageUrls: s.image_urls || [],
+      imageIndex: 0,
+      imageQuery: s.image_query || '',
+      uploadedFile: null,
+      fitMode: 'fit',
+      position: 'center',
+      cropX: 0.5,
+      cropY: 0.5,
+    }))
+
+    renderPreview()
+    showPreview()
+  } catch (err) {
+    document.getElementById('preview-error-text').textContent = `Error: ${err.message}`
+    errorEl.classList.remove('hidden')
+  } finally {
+    btn.disabled = false
+    loading.classList.add('hidden')
+  }
+}
+
+function thumbFitStyle(slide) {
+  const mode = slide.fitMode || 'fit'
+  if (mode === 'fill') {
+    const cx = ((slide.cropX ?? 0.5) * 100).toFixed(1)
+    const cy = ((slide.cropY ?? 0.5) * 100).toFixed(1)
+    return `object-fit:cover;object-position:${cx}% ${cy}%;background:#111`
+  }
+  if (mode === 'stretch') return `object-fit:fill;background:#111`
+  return `object-fit:contain;background:#111`
+}
+
+export function renderPreview() {
+  const list = document.getElementById('preview-list')
+  list.innerHTML = ''
+
+  state.slides.forEach((slide, index) => {
+    const card = document.createElement('div')
+    card.className = 'preview-card'
+
+    const currentUrl = slide.uploadedFile
+      ? URL.createObjectURL(slide.uploadedFile)
+      : slide.imageUrl
+        ? `/api/proxy-image?url=${encodeURIComponent(slide.imageUrl)}`
+        : ''
+
+    const hasMultiple = slide.imageUrls.length > 1 && !slide.uploadedFile
+    const imgCount = slide.imageUrls.length
+    const imgPos = imgCount > 0 ? `${slide.imageIndex + 1}/${imgCount}` : ''
+
+    const isFill = (slide.fitMode || 'fit') === 'fill'
+
+    card.innerHTML = `
+      <div>
+        <div class="slide-thumb-container ${isFill ? 'draggable-crop' : ''}">
+          <img class="slide-thumb" src="${currentUrl}" alt="${slide.imageQuery}"
+               style="${thumbFitStyle(slide)}"
+               onerror="this.style.background='var(--bg-input)'"
+               draggable="false">
+          <span class="slide-number">${index + 1}</span>
+          ${isFill ? '<span class="drag-hint">drag to reposition</span>' : ''}
+        </div>
+        <div class="image-nav">
+          <button class="btn-nav btn-prev" ${!hasMultiple ? 'disabled' : ''} title="Previous image">&lt;</button>
+          <button class="btn-upload-small" title="Upload your image">Upload</button>
+          <button class="btn-nav btn-next" ${!hasMultiple ? 'disabled' : ''} title="Next image">&gt;</button>
+        </div>
+        ${imgCount > 0 ? `<div class="image-counter">${imgPos}</div>` : ''}
+        <input type="file" class="upload-input" accept="image/*,.heic,.heif" hidden>
+      </div>
+      <div class="slide-fields">
+        <textarea class="subtitle-input">${slide.subtitle}</textarea>
+        <div class="image-search-row">
+          <input type="text" class="image-query-input" value="${slide.imageQuery}" placeholder="Image search terms...">
+          <button class="btn-search" title="Search images with these terms">Search</button>
+        </div>
+        <div class="slide-options">
+          <div>
+            <label>Fit</label>
+            <select data-field="fitMode">
+              <option value="fit" ${(slide.fitMode || 'fit') === 'fit' ? 'selected' : ''}>Fit</option>
+              <option value="fill" ${slide.fitMode === 'fill' ? 'selected' : ''}>Fill</option>
+              <option value="stretch" ${slide.fitMode === 'stretch' ? 'selected' : ''}>Stretch</option>
+            </select>
+          </div>
+          <div>
+            <label>Position</label>
+            <select data-field="position">
+              <option value="center" ${(slide.position || 'center') === 'center' ? 'selected' : ''}>Center</option>
+              <option value="top" ${slide.position === 'top' ? 'selected' : ''}>Top</option>
+              <option value="bottom" ${slide.position === 'bottom' ? 'selected' : ''}>Bottom</option>
+            </select>
+          </div>
+        </div>
+        <div class="slide-actions">
+          <button class="btn-remove" title="Remove slide">delete</button>
+        </div>
+      </div>
+    `
+
+    // Subtitle editing
+    card.querySelector('.subtitle-input').addEventListener('input', (e) => {
+      state.slides[index].subtitle = e.target.value
+    })
+
+    // Image query editing
+    card.querySelector('.image-query-input').addEventListener('input', (e) => {
+      state.slides[index].imageQuery = e.target.value
+    })
+
+    // Fit mode / position selects — update preview thumbnail live
+    card.querySelectorAll('[data-field]').forEach((el) => {
+      el.addEventListener('change', () => {
+        state.slides[index][el.dataset.field] = el.value
+        if (el.dataset.field === 'fitMode') {
+          // Reset crop on mode change, re-render to add/remove drag
+          state.slides[index].cropX = 0.5
+          state.slides[index].cropY = 0.5
+          renderPreview()
+          return
+        }
+        const img = card.querySelector('.slide-thumb')
+        if (img) img.setAttribute('style', thumbFitStyle(state.slides[index]))
+      })
+    })
+
+    // Drag-to-crop for fill mode
+    if (isFill) {
+      const thumbContainer = card.querySelector('.slide-thumb-container')
+      const img = card.querySelector('.slide-thumb')
+      let dragging = false
+      let startX, startY, startCropX, startCropY
+
+      const onStart = (e) => {
+        e.preventDefault()
+        dragging = true
+        const pt = e.touches ? e.touches[0] : e
+        startX = pt.clientX
+        startY = pt.clientY
+        startCropX = slide.cropX ?? 0.5
+        startCropY = slide.cropY ?? 0.5
+        thumbContainer.classList.add('dragging-crop')
+      }
+
+      const onMove = (e) => {
+        if (!dragging) return
+        e.preventDefault()
+        const pt = e.touches ? e.touches[0] : e
+        const dx = pt.clientX - startX
+        const dy = pt.clientY - startY
+        // Convert pixel delta to 0-1 range (invert: drag right = show left part)
+        const rect = img.getBoundingClientRect()
+        const newCropX = Math.max(0, Math.min(1, startCropX - dx / rect.width))
+        const newCropY = Math.max(0, Math.min(1, startCropY - dy / rect.height))
+        slide.cropX = newCropX
+        slide.cropY = newCropY
+        img.style.objectPosition = `${(newCropX * 100).toFixed(1)}% ${(newCropY * 100).toFixed(1)}%`
+      }
+
+      const onEnd = () => {
+        dragging = false
+        thumbContainer.classList.remove('dragging-crop')
+      }
+
+      thumbContainer.addEventListener('mousedown', onStart)
+      thumbContainer.addEventListener('touchstart', onStart, { passive: false })
+      window.addEventListener('mousemove', onMove)
+      window.addEventListener('touchmove', onMove, { passive: false })
+      window.addEventListener('mouseup', onEnd)
+      window.addEventListener('touchend', onEnd)
+    }
+
+    // Search images
+    card.querySelector('.btn-search').addEventListener('click', async (e) => {
+      const btn = e.target
+      if (btn.classList.contains('loading')) return
+      btn.classList.add('loading')
+      btn.textContent = '...'
+
+      try {
+        const query = state.slides[index].imageQuery || state.slides[index].subtitle
+        const formData = new FormData()
+        formData.append('query', query)
+
+        const res = await fetch('/api/search-images', { method: 'POST', body: formData })
+        if (res.ok) {
+          const data = await res.json()
+          if (data.image_urls.length > 0) {
+            state.slides[index].imageUrls = data.image_urls
+            state.slides[index].imageIndex = 0
+            state.slides[index].imageUrl = data.image_urls[0]
+            state.slides[index].uploadedFile = null
+            renderPreview()
+          }
+        }
+      } catch { /* ignore */ }
+      finally {
+        btn.classList.remove('loading')
+        btn.textContent = 'Search'
+      }
+    })
+
+    // Previous image
+    card.querySelector('.btn-prev').addEventListener('click', () => {
+      if (slide.imageUrls.length < 2) return
+      slide.imageIndex = (slide.imageIndex - 1 + slide.imageUrls.length) % slide.imageUrls.length
+      slide.imageUrl = slide.imageUrls[slide.imageIndex]
+      slide.uploadedFile = null
+      renderPreview()
+    })
+
+    // Next image
+    card.querySelector('.btn-next').addEventListener('click', () => {
+      if (slide.imageUrls.length < 2) return
+      slide.imageIndex = (slide.imageIndex + 1) % slide.imageUrls.length
+      slide.imageUrl = slide.imageUrls[slide.imageIndex]
+      slide.uploadedFile = null
+      renderPreview()
+    })
+
+    // Upload image
+    const uploadInput = card.querySelector('.upload-input')
+    card.querySelector('.btn-upload-small').addEventListener('click', () => {
+      uploadInput.click()
+    })
+    uploadInput.addEventListener('change', () => {
+      if (uploadInput.files.length > 0) {
+        state.slides[index].uploadedFile = uploadInput.files[0]
+        state.slides[index].imageUrl = null
+        renderPreview()
+      }
+    })
+
+    // Remove slide
+    card.querySelector('.btn-remove').addEventListener('click', () => {
+      state.slides.splice(index, 1)
+      renderPreview()
+      showPreview()
+    })
+
+    list.appendChild(card)
+  })
+}
