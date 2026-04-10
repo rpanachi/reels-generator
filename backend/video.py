@@ -150,6 +150,25 @@ def _create_video_clip(
     return clip
 
 
+def calc_subtitle_height(text: str, width: int, font_size: int) -> int:
+    """Calculate the height a subtitle would occupy, without rendering it."""
+    if not text or not text.strip():
+        return 0
+
+    img = Image.new("RGBA", (1, 1))
+    draw = ImageDraw.Draw(img)
+    try:
+        font = ImageFont.truetype(FONT_PATH, font_size)
+    except OSError:
+        font = ImageFont.load_default()
+
+    max_text_width = int(width * 0.88)
+    lines = _word_wrap(draw, text, font, max_text_width)
+    wrapped_text = "\n".join(lines)
+    bbox = draw.multiline_textbbox((0, 0), wrapped_text, font=font, spacing=8)
+    return bbox[3] - bbox[1]
+
+
 def render_subtitle(
     text: str,
     width: int,
@@ -177,7 +196,8 @@ def render_subtitle(
     text_w = bbox[2] - bbox[0]
     text_h = bbox[3] - bbox[1]
 
-    safe_bottom = int(height * 0.92)
+    # 320px safe margin from bottom (Instagram controls area)
+    safe_bottom = height - 320
     x = (width - text_w) // 2
     y = safe_bottom - text_h
 

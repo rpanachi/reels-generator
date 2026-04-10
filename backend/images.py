@@ -11,7 +11,7 @@ DIMENSIONS = {
 }
 
 
-def process_image(image_path: str, aspect_ratio: str, fit_mode: str, position: str) -> Image.Image:
+def process_image(image_path: str, aspect_ratio: str, fit_mode: str, position: str, subtitle_reserve: int = 0) -> Image.Image:
     target_w, target_h = DIMENSIONS[aspect_ratio]
     img = Image.open(image_path).convert("RGB")
 
@@ -23,21 +23,36 @@ def process_image(image_path: str, aspect_ratio: str, fit_mode: str, position: s
         return img.resize((target_w, target_h), Image.LANCZOS)
 
     # Default: "fit" — contain image with blurred background
-    return _fit_with_blur(img, target_w, target_h)
+    return _fit_with_blur(img, target_w, target_h, subtitle_reserve)
 
 
-def _fit_with_blur(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
+def _fit_with_blur(img: Image.Image, target_w: int, target_h: int, subtitle_reserve: int = 0) -> Image.Image:
     # Create blurred background
     bg = ImageOps.fit(img, (target_w, target_h), method=Image.LANCZOS)
     bg = bg.filter(ImageFilter.GaussianBlur(radius=30))
     bg = bg.point(lambda p: int(p * 0.5))  # darken
 
-    # Contain the sharp image
-    contained = ImageOps.contain(img, (target_w, target_h), method=Image.LANCZOS)
+    # Safe zone: 200px from top, 320px from bottom (Instagram UI areas)
+    safe_top = 200
+    safe_bottom = 320
+    safe_h = target_h - safe_top - safe_bottom
 
-    # Center paste
+    # Contain the sharp image within the safe zone
+    contained = ImageOps.contain(img, (target_w, safe_h), method=Image.LANCZOS)
+
+    # Center within the safe zone by default
     x = (target_w - contained.width) // 2
-    y = (target_h - contained.height) // 2
+    y = safe_top + (safe_h - contained.height) // 2
+
+    # If subtitle would overlap the image, shift image up to clear it
+    if subtitle_reserve > 0:
+        subtitle_top = target_h - 320 - subtitle_reserve - 20  # 20px gap
+        image_bottom = y + contained.height
+        if image_bottom > subtitle_top:
+            y = subtitle_top - contained.height
+            # Don't go above the top safe zone
+            y = max(safe_top, y)
+
     bg.paste(contained, (x, y))
     return bg
 

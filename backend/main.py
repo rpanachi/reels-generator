@@ -14,9 +14,9 @@ import pillow_heif
 pillow_heif.register_heif_opener()
 
 from models import GenerateRequest, TaskStatus
-from images import process_image
+from images import process_image, DIMENSIONS
 from tts import generate_all_tts, list_voices
-from video import compose_video
+from video import compose_video, calc_subtitle_height, FONT_SIZE_PRESETS
 
 app = FastAPI(title="Reels Generator API")
 
@@ -148,14 +148,23 @@ async def _process_video(
             tts_results = [{"audio_path": None, "audio_duration": 0.0}] * len(slides)
 
         # Step 2: Process images
+        target_w = DIMENSIONS[settings["aspect_ratio"]][0]
+        font_size = FONT_SIZE_PRESETS.get(settings["font_size"], FONT_SIZE_PRESETS["small"])
+
         processed_paths = []
         for i, (media_path, slide) in enumerate(zip(media_paths, slides)):
             if slide["media_type"] == "image":
+                # Calculate subtitle height so fit mode can avoid overlap
+                subtitle_reserve = calc_subtitle_height(
+                    slide.get("subtitle", ""), target_w, font_size
+                ) if slide.get("subtitle", "").strip() and slide["fit_mode"] == "fit" else 0
+
                 processed = process_image(
                     media_path,
                     settings["aspect_ratio"],
                     slide["fit_mode"],
                     slide["position"],
+                    subtitle_reserve,
                 )
                 processed_path = os.path.join(temp_dir, f"processed_{i}.png")
                 processed.save(processed_path, "PNG")
