@@ -41,7 +41,6 @@ async function handleGenerate() {
       slides: slidesMetadata,
       settings: {
         aspect_ratio: state.settings.aspectRatio,
-        default_duration: state.settings.defaultDuration,
         font_size: state.settings.fontSize,
         font_color: state.settings.fontColor,
         stroke_enabled: state.settings.strokeEnabled,

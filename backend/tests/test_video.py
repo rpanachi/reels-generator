@@ -74,32 +74,34 @@ class TestCalculateDuration:
     def test_manual_override(self):
         slide = {"duration": 5.0}
         tts = {"audio_duration": 0.0}
-        assert _calculate_duration(slide, tts, 3.0, "image", "") == 5.0
+        assert _calculate_duration(slide, tts, "image", "") == 5.0
 
     def test_manual_extended_by_tts(self):
         slide = {"duration": 2.0}
         tts = {"audio_duration": 4.0}
-        # Manual is shorter than TTS, so use TTS + 0.3
-        result = _calculate_duration(slide, tts, 3.0, "image", "")
-        assert result == 4.3
+        # Manual is shorter than TTS, so use exact TTS duration
+        result = _calculate_duration(slide, tts, "image", "")
+        assert result == 4.0
 
     def test_tts_auto_duration(self):
         slide = {"duration": None}
         tts = {"audio_duration": 3.0}
-        result = _calculate_duration(slide, tts, 5.0, "image", "")
-        assert result == 3.5  # tts + 0.5
+        result = _calculate_duration(slide, tts, "image", "")
+        assert result == 3.0  # exact tts duration, no padding
 
-    def test_default_duration(self):
+    def test_fallback_duration(self):
+        from video import FALLBACK_DURATION
         slide = {"duration": None}
         tts = {"audio_duration": 0.0}
-        result = _calculate_duration(slide, tts, 5.0, "image", "")
-        assert result == 5.0
+        result = _calculate_duration(slide, tts, "image", "")
+        assert result == FALLBACK_DURATION
 
     def test_no_duration_no_tts(self):
+        from video import FALLBACK_DURATION
         slide = {}
         tts = {"audio_duration": 0.0}
-        result = _calculate_duration(slide, tts, 3.0, "image", "")
-        assert result == 3.0
+        result = _calculate_duration(slide, tts, "image", "")
+        assert result == FALLBACK_DURATION
 
 
 class TestCalcSubtitleHeight:

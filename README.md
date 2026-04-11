@@ -223,7 +223,6 @@ The `/api/generate` endpoint accepts `multipart/form-data` with:
   ],
   "settings": {
     "aspect_ratio": "9:16",
-    "default_duration": 5.0,
     "font_size": "large",
     "font_color": "#FFD700",
     "stroke_enabled": true,
@@ -241,7 +240,7 @@ Slides with `image_url` are downloaded by the backend. Slides without it use the
 ## Processing Pipeline
 
 1. **TTS Generation** — Generate narration audio per slide using edge-tts (gTTS fallback). Measure each audio duration
-2. **Duration Calculation** — `max(manual_override, tts_duration + 0.5s)`. Falls back to default (5s) when no TTS and no override
+2. **Duration Calculation** — `max(manual_override, tts_duration)`. Each slide ends exactly when narration finishes. Falls back to 3s when no TTS and no override
 3. **Image Processing** — Resize/crop each image using the selected fit mode. Fill mode uses `(crop_x, crop_y)` as the precise crop anchor. Fit mode centers the image within safe zones and shifts up if subtitle would overlap
 4. **Subtitle Rendering** — Pre-render each subtitle as a transparent PNG overlay using Pillow. Position (top/center/bottom) controls vertical placement within safe zones
 5. **Video Composition** — Assemble all clips with subtitles and audio using MoviePy, concatenate, write final MP4
@@ -284,7 +283,6 @@ No frontend frameworks — built with vanilla JavaScript, HTML, and CSS.
 | Setting | Default Value |
 |---------|--------------|
 | Aspect Ratio | 9:16 (1080x1920) |
-| Slide Duration | 5 seconds |
 | Font Size | Large (72px) |
 | Font Color | Gold (#FFD700) |
 | Text Stroke | Enabled |

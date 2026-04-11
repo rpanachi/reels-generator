@@ -7,7 +7,6 @@ describe('State defaults', () => {
     slides: [],
     settings: {
       aspectRatio: '9:16',
-      defaultDuration: 5,
       fontSize: 'large',
       fontColor: '#FFD700',
       strokeEnabled: true,
@@ -23,10 +22,6 @@ describe('State defaults', () => {
 
   it('default aspect ratio is 9:16', () => {
     assert.equal(state.settings.aspectRatio, '9:16')
-  })
-
-  it('default duration is 5 seconds', () => {
-    assert.equal(state.settings.defaultDuration, 5)
   })
 
   it('default font size is large', () => {
@@ -163,7 +158,6 @@ describe('Export/Import JSON', () => {
       ],
       settings: {
         aspectRatio: '9:16',
-        defaultDuration: 5,
         fontSize: 'large',
         fontColor: '#FFD700',
         strokeEnabled: true,

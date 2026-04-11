@@ -40,7 +40,6 @@ class TestGenerateSettings:
     def test_defaults(self):
         s = GenerateSettings()
         assert s.aspect_ratio == "9:16"
-        assert s.default_duration == 5.0
         assert s.font_size == "large"
         assert s.font_color == "#FFD700"
         assert s.stroke_enabled is True

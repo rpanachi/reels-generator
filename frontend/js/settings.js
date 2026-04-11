@@ -9,7 +9,6 @@ export function applySettings() {
   document.querySelectorAll('input[name="aspectRatio"]').forEach((r) => {
     r.checked = r.value === state.settings.aspectRatio
   })
-  document.getElementById('defaultDuration').value = state.settings.defaultDuration
   document.querySelectorAll('input[name="fontSize"]').forEach((r) => {
     r.checked = r.value === state.settings.fontSize
   })
@@ -32,12 +31,6 @@ export function initSettings() {
       state.settings.aspectRatio = radio.value
       applyRatio(radio.value)
     })
-  })
-
-  // Default duration
-  const durationInput = document.getElementById('defaultDuration')
-  durationInput.addEventListener('input', () => {
-    state.settings.defaultDuration = parseFloat(durationInput.value) || 5
   })
 
   // Font size (radio: small/medium/large)

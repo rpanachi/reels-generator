@@ -6,7 +6,6 @@ export const state = {
   slides: [],
   settings: {
     aspectRatio: '9:16',
-    defaultDuration: 5,
     fontSize: 'large',
     fontColor: '#FFD700',
     strokeEnabled: true,

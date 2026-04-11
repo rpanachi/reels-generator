@@ -31,7 +31,6 @@ def compose_video(
     """Compose final video from processed images/videos, subtitles, and TTS audio."""
     aspect_ratio = settings["aspect_ratio"]
     target_w, target_h = DIMENSIONS[aspect_ratio]
-    default_duration = settings["default_duration"]
     font_size_key = settings["font_size"]
     font_size = FONT_SIZE_PRESETS.get(font_size_key, FONT_SIZE_PRESETS["small"])
     font_color = settings["font_color"]
@@ -46,9 +45,7 @@ def compose_video(
         media_type = slide.get("media_type", "image")
 
         # Calculate duration
-        duration = _calculate_duration(
-            slide, tts, default_duration, media_type, media_path
-        )
+        duration = _calculate_duration(slide, tts, media_type, media_path)
 
         # Create base clip
         if media_type == "video":
@@ -110,18 +107,21 @@ def compose_video(
     return output_path
 
 
+FALLBACK_DURATION = 3.0
+
+
 def _calculate_duration(
-    slide: dict, tts: dict, default_duration: float, media_type: str, media_path: str
+    slide: dict, tts: dict, media_type: str, media_path: str
 ) -> float:
-    """Calculate slide duration based on TTS, manual override, or default."""
+    """Calculate slide duration based on TTS, manual override, or fallback."""
     manual = slide.get("duration")
     tts_duration = tts.get("audio_duration", 0.0)
 
     if manual and manual > 0:
-        return max(manual, tts_duration + 0.3) if tts_duration > 0 else manual
+        return max(manual, tts_duration) if tts_duration > 0 else manual
 
     if tts_duration > 0:
-        return tts_duration + 0.5
+        return tts_duration
 
     if media_type == "video":
         try:
@@ -130,7 +130,7 @@ def _calculate_duration(
         except Exception:
             pass
 
-    return default_duration
+    return FALLBACK_DURATION
 
 
 def _create_video_clip(
