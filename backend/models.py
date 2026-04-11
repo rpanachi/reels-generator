@@ -11,6 +11,7 @@ class SlideMetadata(BaseModel):
     image_query: str | None = None  # search query used to find this image
     crop_x: float = 0.5  # 0-1 horizontal crop anchor for fill mode
     crop_y: float = 0.5  # 0-1 vertical crop anchor for fill mode
+    zoom: float = 1.0  # zoom factor for fill mode (1.0 = no zoom)
 
 
 class GenerateSettings(BaseModel):

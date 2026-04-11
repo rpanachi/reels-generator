@@ -18,6 +18,7 @@ class TestSlideMetadata:
         assert s.image_query is None
         assert s.crop_x == 0.5
         assert s.crop_y == 0.5
+        assert s.zoom == 1.0
 
     def test_custom_values(self):
         s = SlideMetadata(

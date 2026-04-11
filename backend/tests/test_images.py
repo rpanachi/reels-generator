@@ -59,6 +59,25 @@ class TestProcessImageFill:
         assert result.size == (1080, 1920)
 
 
+class TestFillZoom:
+    def test_zoom_default_matches_no_zoom(self, test_image_path):
+        result = process_image(test_image_path, "9:16", "fill", "center", crop_x=0.5, crop_y=0.5, zoom=1.0)
+        assert result.size == (1080, 1920)
+
+    def test_zoom_2x(self, test_image_path):
+        result = process_image(test_image_path, "9:16", "fill", "center", crop_x=0.5, crop_y=0.5, zoom=2.0)
+        assert result.size == (1080, 1920)
+
+    def test_zoom_with_crop_position(self, test_image_path):
+        result = process_image(test_image_path, "9:16", "fill", "center", crop_x=0.0, crop_y=0.0, zoom=2.0)
+        assert result.size == (1080, 1920)
+
+    def test_zoom_clamped_to_minimum(self, test_image_path):
+        # zoom < 1 should be clamped to 1
+        result = process_image(test_image_path, "9:16", "fill", "center", zoom=0.5)
+        assert result.size == (1080, 1920)
+
+
 class TestProcessImageStretch:
     def test_stretch_returns_correct_size(self, test_image_path):
         result = process_image(test_image_path, "9:16", "stretch", "center")

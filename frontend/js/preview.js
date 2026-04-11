@@ -12,6 +12,7 @@ export function createBlankSlide() {
     position: 'center',
     cropX: 0.5,
     cropY: 0.5,
+    zoom: 1.0,
   }
 }
 
@@ -64,6 +65,7 @@ async function handlePreview() {
       position: 'center',
       cropX: 0.5,
       cropY: 0.5,
+      zoom: 1.0,
     }))
 
     renderPreview()
@@ -82,7 +84,8 @@ function thumbFitStyle(slide) {
   if (mode === 'fill') {
     const cx = ((slide.cropX ?? 0.5) * 100).toFixed(1)
     const cy = ((slide.cropY ?? 0.5) * 100).toFixed(1)
-    return `object-fit:cover;object-position:${cx}% ${cy}%;background:#e1e5ea`
+    const z = slide.zoom ?? 1.0
+    return `object-fit:cover;object-position:${cx}% ${cy}%;background:#e1e5ea;transform:scale(${z});transform-origin:${cx}% ${cy}%`
   }
   if (mode === 'stretch') return `object-fit:fill;background:#e1e5ea`
   return `object-fit:contain;background:#e1e5ea`
@@ -118,7 +121,6 @@ export function renderPreview() {
                onerror="this.style.background='var(--bg-input)'"
                draggable="false">
           <span class="slide-number">${index + 1}</span>
-          ${isFill ? '<span class="drag-hint">drag to reposition</span>' : ''}
         </div>
         <div class="image-nav">
           <button class="btn-nav btn-prev" ${!hasMultiple ? 'disabled' : ''} title="Previous image">&lt;</button>
@@ -181,9 +183,10 @@ export function renderPreview() {
       el.addEventListener('change', () => {
         state.slides[index][el.dataset.field] = el.value
         if (el.dataset.field === 'fitMode') {
-          // Reset crop on mode change, re-render to add/remove drag
+          // Reset crop and zoom on mode change, re-render to add/remove drag
           state.slides[index].cropX = 0.5
           state.slides[index].cropY = 0.5
+          state.slides[index].zoom = 1.0
           renderPreview()
           return
         }
@@ -192,16 +195,46 @@ export function renderPreview() {
       })
     })
 
-    // Drag-to-crop for fill mode
+    // Drag-to-pan + pinch-to-zoom for fill mode
     if (isFill) {
       const thumbContainer = card.querySelector('.slide-thumb-container')
       const img = card.querySelector('.slide-thumb')
       let dragging = false
       let startX, startY, startCropX, startCropY
 
+      // Single pointer drag (mouse + single-touch)
+      let pinchStartDist = 0
+      let pinchStartZoom = 1
+      let pinching = false
+
+      const updateImg = () => {
+        const cx = ((slide.cropX ?? 0.5) * 100).toFixed(1)
+        const cy = ((slide.cropY ?? 0.5) * 100).toFixed(1)
+        const z = slide.zoom ?? 1
+        img.style.objectPosition = `${cx}% ${cy}%`
+        img.style.transform = `scale(${z})`
+        img.style.transformOrigin = `${cx}% ${cy}%`
+      }
+
+      const distance = (t1, t2) => {
+        const dx = t1.clientX - t2.clientX
+        const dy = t1.clientY - t2.clientY
+        return Math.sqrt(dx * dx + dy * dy)
+      }
+
       const onStart = (e) => {
+        if (e.touches && e.touches.length === 2) {
+          // Pinch start
+          e.preventDefault()
+          pinching = true
+          dragging = false
+          pinchStartDist = distance(e.touches[0], e.touches[1])
+          pinchStartZoom = slide.zoom ?? 1
+          return
+        }
         e.preventDefault()
         dragging = true
+        pinching = false
         const pt = e.touches ? e.touches[0] : e
         startX = pt.clientX
         startY = pt.clientY
@@ -211,6 +244,14 @@ export function renderPreview() {
       }
 
       const onMove = (e) => {
+        if (pinching && e.touches && e.touches.length === 2) {
+          e.preventDefault()
+          const dist = distance(e.touches[0], e.touches[1])
+          const ratio = dist / (pinchStartDist || 1)
+          slide.zoom = Math.max(1, Math.min(3, pinchStartZoom * ratio))
+          updateImg()
+          return
+        }
         if (!dragging) return
         e.preventDefault()
         const pt = e.touches ? e.touches[0] : e
@@ -222,16 +263,29 @@ export function renderPreview() {
         const newCropY = Math.max(0, Math.min(1, startCropY - dy / rect.height))
         slide.cropX = newCropX
         slide.cropY = newCropY
-        img.style.objectPosition = `${(newCropX * 100).toFixed(1)}% ${(newCropY * 100).toFixed(1)}%`
+        updateImg()
       }
 
-      const onEnd = () => {
+      const onEnd = (e) => {
+        if (e && e.touches && e.touches.length < 2) pinching = false
         dragging = false
         thumbContainer.classList.remove('dragging-crop')
       }
 
+      // Trackpad pinch zoom (browsers send wheel events with ctrlKey for pinch)
+      const onWheel = (e) => {
+        e.preventDefault()
+        const delta = e.deltaY
+        // Pinch (ctrlKey) is more sensitive; regular scroll-wheel is coarser
+        const factor = e.ctrlKey ? 0.02 : 0.005
+        const newZoom = Math.max(1, Math.min(3, (slide.zoom ?? 1) - delta * factor))
+        slide.zoom = newZoom
+        updateImg()
+      }
+
       thumbContainer.addEventListener('mousedown', onStart)
       thumbContainer.addEventListener('touchstart', onStart, { passive: false })
+      thumbContainer.addEventListener('wheel', onWheel, { passive: false })
       window.addEventListener('mousemove', onMove)
       window.addEventListener('touchmove', onMove, { passive: false })
       window.addEventListener('mouseup', onEnd)

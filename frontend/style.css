@@ -475,10 +475,16 @@ section > h2 {
 .draggable-crop {
   cursor: grab;
   user-select: none;
+  overflow: hidden;
+  touch-action: none;
 }
 
 .draggable-crop.dragging-crop {
   cursor: grabbing;
+}
+
+.draggable-crop .slide-thumb {
+  transition: transform 0.05s linear;
 }
 
 .drag-hint {

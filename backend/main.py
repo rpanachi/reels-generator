@@ -239,6 +239,7 @@ async def _process_video(
                     subtitle_reserve,
                     slide.get("crop_x", 0.5),
                     slide.get("crop_y", 0.5),
+                    slide.get("zoom", 1.0),
                 )
                 processed_path = os.path.join(temp_dir, f"processed_{i}.png")
                 processed.save(processed_path, "PNG")

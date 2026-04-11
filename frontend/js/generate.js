@@ -32,6 +32,7 @@ async function handleGenerate() {
       position: slide.position || 'center',
       crop_x: slide.cropX ?? 0.5,
       crop_y: slide.cropY ?? 0.5,
+      zoom: slide.zoom ?? 1.0,
       media_type: 'image',
       image_url: slide.uploadedFile ? null : slide.imageUrl,
       image_query: slide.imageQuery || '',

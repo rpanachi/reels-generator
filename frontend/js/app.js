@@ -55,6 +55,7 @@ function initIO() {
           position: s.position || 'center',
           cropX: s.cropX ?? 0.5,
           cropY: s.cropY ?? 0.5,
+          zoom: s.zoom ?? 1.0,
         }))
         // Restore settings
         if (data.settings) {
@@ -85,6 +86,7 @@ function initIO() {
         position: s.position,
         cropX: s.cropX,
         cropY: s.cropY,
+        zoom: s.zoom,
       })),
       settings: { ...state.settings },
     }
