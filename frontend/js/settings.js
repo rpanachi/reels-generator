@@ -15,7 +15,6 @@ export function applySettings() {
   document.querySelectorAll('input[name="fontColor"]').forEach((r) => {
     r.checked = r.value === state.settings.fontColor
   })
-  document.getElementById('strokeEnabled').checked = state.settings.strokeEnabled
   document.getElementById('transition').value = state.settings.transition
   document.getElementById('ttsEnabled').checked = state.settings.ttsEnabled
   document.getElementById('ttsSettings').classList.toggle('hidden', !state.settings.ttsEnabled)
@@ -45,12 +44,6 @@ export function initSettings() {
     radio.addEventListener('change', () => {
       state.settings.fontColor = radio.value
     })
-  })
-
-  // Stroke
-  const strokeInput = document.getElementById('strokeEnabled')
-  strokeInput.addEventListener('change', () => {
-    state.settings.strokeEnabled = strokeInput.checked
   })
 
   // Transition

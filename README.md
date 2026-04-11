@@ -124,7 +124,7 @@ Preview thumbnails update dynamically when switching aspect ratios.
 - **Bold Roboto font** (bundled) for consistent rendering across systems
 - **Font sizes**: Small (42px), Medium (56px), Large (72px) — default: Large
 - **Font colors**: White (`#FFFFFF`) or Gold (`#FFD700`) — default: Gold
-- **Dark stroke outline** for readability over any background (toggleable)
+- **Dark stroke outline** always applied for readability over any background
 - **Word wrapping** to 88% of frame width, respecting explicit `\n` line breaks
 - **Instagram safe zones**: 200px top margin, 320px bottom margin to avoid UI overlap
 
@@ -225,7 +225,6 @@ The `/api/generate` endpoint accepts `multipart/form-data` with:
     "aspect_ratio": "9:16",
     "font_size": "large",
     "font_color": "#FFD700",
-    "stroke_enabled": true,
     "tts_enabled": true,
     "tts_voice": "pt-BR-FranciscaNeural",
     "transition": "none"
@@ -285,7 +284,6 @@ No frontend frameworks — built with vanilla JavaScript, HTML, and CSS.
 | Aspect Ratio | 9:16 (1080x1920) |
 | Font Size | Large (72px) |
 | Font Color | Gold (#FFD700) |
-| Text Stroke | Enabled |
 | TTS | Enabled |
 | TTS Voice | pt-BR-FranciscaNeural |
 | Transition | None |

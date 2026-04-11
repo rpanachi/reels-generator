@@ -34,7 +34,6 @@ def compose_video(
     font_size_key = settings["font_size"]
     font_size = FONT_SIZE_PRESETS.get(font_size_key, FONT_SIZE_PRESETS["small"])
     font_color = settings["font_color"]
-    stroke_enabled = settings["stroke_enabled"]
     transition = settings.get("transition", "none")
     total = len(media_paths)
 
@@ -58,7 +57,7 @@ def compose_video(
         if subtitle.strip():
             subtitle_pos = slide.get("position", "bottom")
             subtitle_img = render_subtitle(
-                subtitle, target_w, target_h, font_size, font_color, stroke_enabled, subtitle_pos
+                subtitle, target_w, target_h, font_size, font_color, True, subtitle_pos
             )
             sub_path = os.path.join(temp_dir, f"subtitle_{i}.png")
             subtitle_img.save(sub_path)
@@ -176,7 +175,7 @@ def render_subtitle(
     height: int,
     font_size: int,
     font_color: str,
-    stroke_enabled: bool,
+    stroke_enabled: bool = True,
     position: str = "center",
 ) -> Image.Image:
     """Render subtitle text as a transparent PNG overlay.

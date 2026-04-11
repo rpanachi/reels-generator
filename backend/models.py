@@ -17,7 +17,6 @@ class GenerateSettings(BaseModel):
     aspect_ratio: str = "9:16"
     font_size: str = "large"  # small, medium, large
     font_color: str = "#FFD700"
-    stroke_enabled: bool = True
     tts_enabled: bool = True
     tts_voice: str = "pt-BR-FranciscaNeural"
     transition: str = "none"

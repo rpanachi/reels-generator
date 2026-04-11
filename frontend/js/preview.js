@@ -1,8 +1,28 @@
 import { state, showPreview } from './app.js'
 
+export function createBlankSlide() {
+  return {
+    subtitle: '',
+    imageUrl: null,
+    imageUrls: [],
+    imageIndex: 0,
+    imageQuery: '',
+    uploadedFile: null,
+    fitMode: 'fit',
+    position: 'center',
+    cropX: 0.5,
+    cropY: 0.5,
+  }
+}
+
 export function initPreview() {
   document.getElementById('preview-btn').addEventListener('click', handlePreview)
   document.getElementById('regenerate-btn').addEventListener('click', handlePreview)
+  document.getElementById('add-slide-btn').addEventListener('click', () => {
+    state.slides.push(createBlankSlide())
+    renderPreview()
+    showPreview()
+  })
 }
 
 async function handlePreview() {
@@ -62,10 +82,10 @@ function thumbFitStyle(slide) {
   if (mode === 'fill') {
     const cx = ((slide.cropX ?? 0.5) * 100).toFixed(1)
     const cy = ((slide.cropY ?? 0.5) * 100).toFixed(1)
-    return `object-fit:cover;object-position:${cx}% ${cy}%;background:#111`
+    return `object-fit:cover;object-position:${cx}% ${cy}%;background:#e1e5ea`
   }
-  if (mode === 'stretch') return `object-fit:fill;background:#111`
-  return `object-fit:contain;background:#111`
+  if (mode === 'stretch') return `object-fit:fill;background:#e1e5ea`
+  return `object-fit:contain;background:#e1e5ea`
 }
 
 export function renderPreview() {
@@ -75,6 +95,7 @@ export function renderPreview() {
   state.slides.forEach((slide, index) => {
     const card = document.createElement('div')
     card.className = 'preview-card'
+    card.dataset.index = index
 
     const currentUrl = slide.uploadedFile
       ? URL.createObjectURL(slide.uploadedFile)
@@ -89,6 +110,7 @@ export function renderPreview() {
     const isFill = (slide.fitMode || 'fit') === 'fill'
 
     card.innerHTML = `
+      <div class="card-drag-handle" draggable="true" title="Drag to reorder">&#x2630;</div>
       <div>
         <div class="slide-thumb-container ${isFill ? 'draggable-crop' : ''}">
           <img class="slide-thumb" src="${currentUrl}" alt="${slide.imageQuery}"
@@ -131,7 +153,15 @@ export function renderPreview() {
           </div>
         </div>
         <div class="slide-actions">
-          <button class="btn-remove" title="Remove slide">delete</button>
+          <button class="btn-remove" title="Remove slide" aria-label="Delete slide">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18"/>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+              <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              <line x1="10" y1="11" x2="10" y2="17"/>
+              <line x1="14" y1="11" x2="14" y2="17"/>
+            </svg>
+          </button>
         </div>
       </div>
     `
@@ -274,6 +304,53 @@ export function renderPreview() {
       state.slides.splice(index, 1)
       renderPreview()
       showPreview()
+    })
+
+    // Drag-and-drop reorder via the card handle
+    const handle = card.querySelector('.card-drag-handle')
+    handle.addEventListener('dragstart', (e) => {
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData('text/plain', String(index))
+      card.classList.add('dragging-card')
+    })
+    handle.addEventListener('dragend', () => {
+      card.classList.remove('dragging-card')
+      document.querySelectorAll('.preview-card').forEach((c) => {
+        c.classList.remove('drag-over-top', 'drag-over-bottom')
+      })
+    })
+
+    card.addEventListener('dragover', (e) => {
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'move'
+      const rect = card.getBoundingClientRect()
+      const midY = rect.top + rect.height / 2
+      card.classList.remove('drag-over-top', 'drag-over-bottom')
+      if (e.clientY < midY) {
+        card.classList.add('drag-over-top')
+      } else {
+        card.classList.add('drag-over-bottom')
+      }
+    })
+
+    card.addEventListener('dragleave', () => {
+      card.classList.remove('drag-over-top', 'drag-over-bottom')
+    })
+
+    card.addEventListener('drop', (e) => {
+      e.preventDefault()
+      const sourceIndex = parseInt(e.dataTransfer.getData('text/plain'), 10)
+      if (isNaN(sourceIndex) || sourceIndex === index) {
+        card.classList.remove('drag-over-top', 'drag-over-bottom')
+        return
+      }
+      const rect = card.getBoundingClientRect()
+      const midY = rect.top + rect.height / 2
+      let targetIndex = e.clientY < midY ? index : index + 1
+      const [moved] = state.slides.splice(sourceIndex, 1)
+      if (sourceIndex < targetIndex) targetIndex--
+      state.slides.splice(targetIndex, 0, moved)
+      renderPreview()
     })
 
     list.appendChild(card)

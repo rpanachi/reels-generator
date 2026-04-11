@@ -43,7 +43,6 @@ async function handleGenerate() {
         aspect_ratio: state.settings.aspectRatio,
         font_size: state.settings.fontSize,
         font_color: state.settings.fontColor,
-        stroke_enabled: state.settings.strokeEnabled,
         tts_enabled: state.settings.ttsEnabled,
         tts_voice: state.settings.ttsVoice,
         transition: state.settings.transition,

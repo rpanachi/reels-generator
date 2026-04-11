@@ -42,7 +42,6 @@ class TestGenerateSettings:
         assert s.aspect_ratio == "9:16"
         assert s.font_size == "large"
         assert s.font_color == "#FFD700"
-        assert s.stroke_enabled is True
         assert s.tts_enabled is True
         assert s.tts_voice == "pt-BR-FranciscaNeural"
         assert s.transition == "none"

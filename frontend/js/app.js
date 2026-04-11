@@ -8,7 +8,6 @@ export const state = {
     aspectRatio: '9:16',
     fontSize: 'large',
     fontColor: '#FFD700',
-    strokeEnabled: true,
     ttsEnabled: true,
     ttsVoice: 'pt-BR-FranciscaNeural',
     transition: 'none',
