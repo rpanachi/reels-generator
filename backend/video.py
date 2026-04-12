@@ -211,7 +211,7 @@ def render_subtitle(
         y = safe_bottom - text_h
 
     # Draw text with stroke for readability
-    stroke_width = max(2, font_size // 14) if stroke_enabled else 0
+    stroke_width = max(3, font_size // 9) if stroke_enabled else 0
     stroke_color = "#000000"
 
     draw.multiline_text(
